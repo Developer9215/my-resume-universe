@@ -1,7 +1,39 @@
-// README.md
 # My Resume Universe
 
 AI 기반 취업 지원 및 커리어 관리 대시보드
+
+> 채용공고(JD)를 분석해 **맞춤 이력서 · 자기소개서 · 예상 면접 질문**을 만들어 주는 AI 커리어 관리 서비스
+
+인공지능사관학교 생성형 AI 해커톤(주제: 생성형 AI를 활용한 사회문제 해결)에서 4인 팀의 **팀장 · PM**으로 참여해 만든 프로젝트입니다. "1년 넘게 탈락이 이어져 무엇을 고쳐야 할지 모르는 구직자"를 페르소나로, 공고마다 다른 요구사항에 맞춰 내 경험을 다시 엮어 주는 도구를 목표로 했습니다.
+
+## 🏗 아키텍처
+
+```mermaid
+flowchart LR
+  U["React 웹앱"] -- "REST /api/*" --> B["Express 백엔드"]
+  U -- "인증 · 경험 데이터" --> D[("Supabase<br/>Auth + Postgres + RLS")]
+  B -- "JD 분석 · 문서 생성" --> O["OpenAI API"]
+  B -- "공고 이미지 OCR" --> T["Tesseract"]
+  B -- "공고 URL 수집" --> C["cheerio 크롤링"]
+  B -- "분석 기록 저장" --> D
+```
+
+- **API 키는 백엔드에만 둡니다.** OpenAI 호출은 모두 Express 서버를 거치고, 브라우저에는 Supabase 공개(anon) 키만 전달됩니다.
+- **JD 입력 방식 3가지:** 텍스트 붙여넣기, 공고 이미지 업로드(OCR), 공고 URL(크롤링)
+- **데이터 접근 제어:** Supabase RLS 정책으로 사용자는 자기 데이터만 읽고 쓸 수 있습니다.
+
+### 주요 API
+
+| Method | Endpoint | 설명 |
+| :--- | :--- | :--- |
+| POST | `/api/analyze-text` | JD 텍스트에서 핵심 키워드 · 요구사항 추출 |
+| POST | `/api/analyze-image` | 공고 이미지 OCR 후 분석 |
+| POST | `/api/crawl-and-analyze` | 공고 URL을 수집해 분석 |
+| GET | `/api/analysis-history`, `/api/analysis/:id`, `/api/analysis-stats` | 분석 기록 조회 · 통계 |
+| DELETE | `/api/analysis/:id` | 분석 기록 삭제 |
+| POST | `/api/generate-resume` | JD와 경험을 매칭한 맞춤 이력서 생성 |
+| POST | `/api/generate-statement` | 자기소개서 · PR 문구 생성 |
+| POST | `/api/generate-questions` | 예상 면접 질문 생성 |
 
 ## ✨ 주요 기능
 
@@ -40,11 +72,20 @@ npm install
 cp .env.example .env.local
 ```
 
-`.env.local` 파일을 열어서 다음 값들을 입력하세요:
+`.env.local`(프론트엔드)에는 Supabase 공개 정보만 넣습니다:
 ```
 REACT_APP_SUPABASE_URL=https://your-project.supabase.co
 REACT_APP_SUPABASE_ANON_KEY=your-anon-key
-REACT_APP_OPENAI_API_KEY=sk-your-openai-key
+```
+
+OpenAI 키와 Supabase 서비스 키는 **백엔드에만** 둡니다:
+```bash
+cp backend/.env.example backend/.env
+```
+```
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_SERVICE_KEY=your-service-role-key
+OPENAI_API_KEY=sk-your-openai-key
 ```
 
 ### 3. Supabase 데이터베이스 설정
@@ -159,6 +200,10 @@ CREATE POLICY "Users can manage their applications" ON public.applications
 
 ### 5. 개발 서버 실행
 ```bash
+# 백엔드 (http://localhost:5000)
+cd backend && npm install && node server.js
+
+# 프론트엔드 (새 터미널, http://localhost:3000)
 npm start
 ```
 
